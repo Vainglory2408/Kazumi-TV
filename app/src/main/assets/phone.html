@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__TITLE__ · Kazumi TV</title>
+<style>
+*{box-sizing:border-box}
+body{background:#0b0d10;color:#f4f7ff;font:16px system-ui,sans-serif;margin:0;padding:8vh 24px}
+main{margin:auto;max-width:460px}
+strong{color:#95bcff}h1{font-size:27px;margin:14px 0 30px}
+input,button{display:block;padding:16px 20px;width:100%;border-radius:26px;font-size:17px;border:0;color:inherit}
+input{background:#1a1e26;outline-color:#97c4ff}
+label{display:block;font-size:14px;margin-top:16px;color:#c4cfe2}label input{margin-top:6px;color:#f4f7ff}
+button{background:#245bc3;margin-top:18px;font-weight:600}
+button:disabled{opacity:.5}p{color:#a4aec2;line-height:1.7}
+</style>
+<main>
+<strong>Kazumi TV</strong>
+<h1>__TITLE__</h1>
+<form method="post" autocomplete="off">
+<input type="text" required autocomplete="off" placeholder="输入内容" aria-label="输入内容">
+<button type="submit">发送到电视</button>
+</form>
+<p role="status">仅在当前局域网传输，请勿输入密码或密钥。</p>
+</main>
+<script>
+const form=document.querySelector('form'), input=document.querySelector('input'),
+      button=document.querySelector('button'), note=document.querySelector('p');
+const file='__ACTION__'==='COMMENTS', search='__ACTION__'==='SEARCH', schema=__FIELDS__;
+const fields=schema.map(spec=>{
+  const label=document.createElement('label'), field=document.createElement('input');
+  label.textContent=spec.label;
+  field.type=spec.type;
+  field.required=spec.required;
+  field.maxLength=spec.max;
+  field.autocomplete='off';
+  field.autocapitalize='none';
+  field.spellcheck=false;
+  if(spec.type==='url')field.placeholder='https://…';
+  label.appendChild(field);
+  form.insertBefore(label,button);
+  return field;
+});
+if(fields.length){
+  input.remove();
+  const warning=document.createElement('p');
+  warning.textContent='仅在可信家庭网络使用。手机到电视通过 HTTP 明文传输，发送后需在电视确认。';
+  form.before(warning);
+  note.textContent='';
+  window.addEventListener('pagehide',()=>form.reset());
+} else if(file){
+  input.type='file';
+  input.accept='.xml,.json';
+  note.textContent='选择本集 XML 或 JSON 弹幕文件，最大 4 MB。';
+} else {
+  if(search){input.placeholder='输入番剧名';button.textContent='在电视上搜索'}
+  input.focus();
+}
+form.onsubmit=async event=>{
+  event.preventDefault();
+  if(button.disabled)return;
+  const body=fields.length?new Blob([JSON.stringify(fields.map(field=>field.value))]):
+      file?input.files[0]:new Blob([input.value.trim()]);
+  if(!body||!body.size||body.size>__MAX__){note.textContent='内容为空或过长，请重新选择或输入。';return}
+  button.disabled=true;
+  try{
+    const type=fields.length?'application/json':'application/octet-stream';
+    const response=await fetch(location.pathname,{method:'POST',credentials:'omit',redirect:'error',
+      headers:{'Content-Type':type},body});
+    if(response.status===400){
+      note.textContent='请检查输入内容、服务器地址和长度后重新发送。';
+      button.disabled=false;
+      return;
+    }
+    if(!response.ok)throw Error();
+    form.hidden=true;
+    form.reset();
+    note.textContent=fields.length?'已填写，请在电视核对后按确定连接。':'已发送到电视，可以关闭此页面。';
+  }catch(e){
+    note.textContent='发送失败。请检查网络，或重新扫描电视上的二维码。';
+    button.disabled=false;
+  }
+};
+</script>
+</html>

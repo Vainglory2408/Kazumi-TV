@@ -1,0 +1,35 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'tv.kazumi'
+    compileSdk 36
+    useLibrary 'org.apache.http.legacy'
+    defaultConfig {
+        applicationId 'tv.kazumi.nativeapp'
+        minSdk 23
+        targetSdk 36
+        versionCode 4
+        versionName '1.0.3-tv'
+        ndk { abiFilters 'armeabi-v7a' }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.activity:activity:1.13.0'
+    implementation 'androidx.tracing:tracing:1.2.0'
+    implementation 'androidx.core:core:1.18.0'
+    implementation 'androidx.collection:collection:1.2.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime:2.8.7'
+    implementation 'androidx.annotation:annotation:1.10.0'
+    implementation 'androidx.exifinterface:exifinterface:1.4.2'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+    implementation 'androidx.media3:media3-exoplayer:1.9.2'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.9.2'
+    implementation 'androidx.media3:media3-exoplayer-dash:1.9.2'
+}
