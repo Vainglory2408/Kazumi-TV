@@ -121,7 +121,7 @@ fun String.davDirectory(): String {
 }
 
 class SyncPage(tv: MainActivity) : Screen(tv) {
-    private val body = shell(5)
+    private val body = shell(Tab.SYNC)
     private val sync = tv.sync
     private val dav = chip("WebDAV") { webdav() }
     private val bgm = chip("Bangumi") { bangumi() }
@@ -138,6 +138,7 @@ class SyncPage(tv: MainActivity) : Screen(tv) {
         val filters = row()
         filters.put(chip("弹幕服务") { configureDan { tv.toast("配置已保存") } })
         filters.put(chip("弹幕屏蔽词") { editFilters {} }, gap = 10)
+        filters.put(chip("检查更新") { tv.push(UpdatePage(tv)) }, gap = 10)
         body.put(filters, MATCH, dp(52))
         linkRow(filters)
         update(if (prefs.getBoolean("syncFailed", false)) "上次自动同步未完成，请检查配置" else "选择服务管理同步")

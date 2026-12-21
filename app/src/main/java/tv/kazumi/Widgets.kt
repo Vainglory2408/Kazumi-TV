@@ -251,19 +251,19 @@ abstract class Screen(val tv: MainActivity) {
         return container
     }
 
-    fun shell(selected: Int): LinearLayout {
+    fun shell(selected: Tab): LinearLayout {
         val body = column().apply { pad(30, 16) }
         view.addView(body)
         val bar = row()
         bar.put(label("Kazumi", 24).apply { setTextColor(0xff95bcff.toInt()) }, 0, dp(46), 1f)
-        listOf("首页", "时间表", "追番", "历史", "规则", "同步", "搜索").forEachIndexed { index, name ->
-            val item = chip(name) { if (tv.current == this && index == selected) activate() else tv.tab(index) }
-            item.isSelected = index == selected
+        Tab.entries.forEach { tab ->
+            val item = chip(tab.title) { if (tv.current == this && tab == selected) activate() else tv.tab(tab) }
+            item.isSelected = tab == selected
             if (item.isSelected) { initial = item; tabButton = item }
             item.setOnKeyListener { _, code, e ->
                 if (e.action != KeyEvent.ACTION_DOWN) false else when (code) {
-                    KeyEvent.KEYCODE_DPAD_LEFT -> index == 0
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> index == 6
+                    KeyEvent.KEYCODE_DPAD_LEFT -> tab == Tab.entries.first()
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> tab == Tab.entries.last()
                     KeyEvent.KEYCODE_DPAD_UP -> true
                     KeyEvent.KEYCODE_DPAD_DOWN -> tabEntry?.requestFocus() == true
                     else -> false

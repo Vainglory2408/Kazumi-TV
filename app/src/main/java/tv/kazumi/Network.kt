@@ -218,8 +218,8 @@ object Bangumi {
     }
     fun detail(id: Int) = Subject.from(request("/subjects/$id"))
 
-    fun calendar(): List<List<Subject>> {
-        val raw = JSONTokener(Net.text("$NEXT/p1/calendar")).nextValue()
+    private fun readCalendar(url: String): List<List<Subject>> {
+        val raw = JSONTokener(Net.text(url, timeout = 4500)).nextValue()
         val entries = when (raw) {
             is JSONObject -> (1..7).map { day -> raw.optJSONArray(day.toString())?.objects().orEmpty() }
             is JSONArray -> {
@@ -232,28 +232,49 @@ object Bangumi {
             rows.mapNotNull { row ->
                 val item = row.optJSONObject("subject") ?: row
                 if (item.optInt("id") <= 0) null else runCatching { Subject.from(item) }.getOrNull()
-            }
-        }
+            }.filter { it.title.isNotBlank() }.distinctBy { it.id }
+        }.also { days -> require(days.any { it.isNotEmpty() }) }
     }
 
-    fun seasonCalendar(start: String, end: String): List<List<Subject>> {
+    suspend fun calendar(): List<List<Subject>> {
+        val sources = listOf("$NEXT/p1/calendar", "https://api.bgm.tv/calendar",
+            "https://api.bgmapi.com/calendar", "https://api.kazumi.fyi/p1/calendar")
+        for (url in sources.dropLast(1)) {
+            currentCoroutineContext().ensureActive()
+            try {
+                return readCalendar(url)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { continue }
+        }
+        currentCoroutineContext().ensureActive()
+        return readCalendar(sources.last())
+    }
+
+    suspend fun seasonCalendar(start: String, end: String): List<List<Subject>> {
         require(start.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && end.matches(Regex("\\d{4}-\\d{2}-\\d{2}")))
+        try {
+            return readCalendar("https://api.kazumi.fyi/kazumi/v1/calendar/season?start=$start&end=$end")
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { /* Fall back to grouping search results by premiere date. */ }
         val days = List(7) { mutableListOf<Subject>() }
+        val seen = mutableSetOf<Int>()
         val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
         var offset = 0
         val limit = 20
-        while (true) {
-            val filter = JSONObject().put("type", JSONArray().put(2))
-                .put("tag", JSONArray().put("日本"))
-                .put("air_date", JSONArray().put(">=$start").put("<$end"))
-                .put("rank", JSONArray().put(">0").put("<=99999"))
-                .put("nsfw", true)
-            val body = JSONObject().put("keyword", "").put("sort", "rank").put("filter", filter)
-            val response = request("/search/subjects?limit=$limit&offset=$offset", body.toString())
+        val filter = JSONObject().put("type", JSONArray().put(2))
+            .put("tag", JSONArray().put("日本"))
+            .put("air_date", JSONArray().put(">=$start").put("<$end"))
+            .put("nsfw", true)
+        val body = JSONObject().put("keyword", "").put("sort", "heat").put("filter", filter).toString()
+        while (offset < 1000) {
+            currentCoroutineContext().ensureActive()
+            val response = request("/search/subjects?limit=$limit&offset=$offset", body)
             val data = response.getJSONArray("data")
+            val before = seen.size
             for (row in data.objects()) {
                 val item = row.optJSONObject("subject") ?: row
-                if (item.optInt("id") <= 0) continue
+                val id = item.optInt("id")
+                if (id <= 0 || !seen.add(id)) continue
                 val subject = runCatching { Subject.from(item) }.getOrNull() ?: continue
                 val weekday = runCatching {
                     val date = dateFormat.parse(subject.date) ?: return@runCatching null
@@ -263,8 +284,9 @@ object Bangumi {
             }
             offset += data.length()
             val total = response.optInt("total", -1)
-            if (data.length() == 0 || total >= 0 && offset >= total || data.length() < limit) break
+            if (seen.size == before || total >= 0 && offset >= total || data.length() < limit) break
         }
+        require(offset == 0 || days.any { it.isNotEmpty() })
         return days
     }
 

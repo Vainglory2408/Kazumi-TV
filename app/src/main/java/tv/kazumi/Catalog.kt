@@ -97,7 +97,7 @@ fun Screen.tile(text: String, old: View?, secondary: Boolean = false): View {
 
 class Catalog(tv: MainActivity, private val startQuery: String? = null) : Screen(tv) {
     private val search = startQuery != null
-    private val body = shell(if (search) 6 else 0)
+    private val body = shell(if (search) Tab.SEARCH else Tab.HOME)
     private val status = label("", 13, SOFT)
     private val columns = (tv.resources.configuration.screenWidthDp / 124).coerceIn(5, 9)
     private val grid = Tiles<Subject>(this, columns, ::poster) { _, subject -> tv.push(Detail(tv, subject)) }

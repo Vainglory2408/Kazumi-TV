@@ -14,7 +14,7 @@ fun MainActivity.rules(): List<Rule> = JSONArray(prefs.getString("installed", "[
     .mapNotNull { runCatching { Rule(it) }.getOrNull() }
 
 class RulesPage(tv: MainActivity) : Screen(tv) {
-    private val body = shell(4)
+    private val body = shell(Tab.RULES)
     private val status = label("", 13, SOFT)
     private val installed = tv.rules().associateBy { it.name.lowercase() }.toMutableMap()
     private var repo = prefs.getString("repository", REPO) ?: REPO

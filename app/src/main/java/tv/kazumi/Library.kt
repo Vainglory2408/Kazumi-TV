@@ -200,7 +200,7 @@ fun Screen.editFilters(done: () -> Unit) {
 }
 
 class HistoryPage(tv: MainActivity) : Screen(tv) {
-    private val body = shell(3)
+    private val body = shell(Tab.HISTORY)
     private val status = label("", 14, SOFT)
     private val clear = chip("清空") {
         confirm("确定清空所有观看记录？同步时也会清空云端记录") {

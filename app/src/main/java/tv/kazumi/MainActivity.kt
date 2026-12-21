@@ -10,6 +10,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import kotlinx.coroutines.*
 
+enum class Tab(val title: String) {
+    HOME("首页"), HISTORY("历史"), SEARCH("搜索"), SCHEDULE("时间表"),
+    FOLLOWING("追番"), RULES("规则"), SYNC("同步")
+}
+
 class MainActivity : ComponentActivity() {
     private lateinit var stage: FrameLayout
     private val pages = ArrayList<Screen>()
@@ -67,19 +72,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    fun tab(index: Int) {
+    fun tab(target: Tab) {
         while (pages.size > 1) pop()
-        if (index == 0) {
-            (current as Catalog).top()
-            return
-        }
-        push(when (index) {
-            1 -> SchedulePage(this)
-            2 -> FollowingPage(this)
-            3 -> HistoryPage(this)
-            4 -> RulesPage(this)
-            5 -> SyncPage(this)
-            else -> Catalog(this, "")
+        push(when (target) {
+            Tab.HOME -> return (current as Catalog).top()
+            Tab.HISTORY -> HistoryPage(this)
+            Tab.SEARCH -> Catalog(this, "")
+            Tab.SCHEDULE -> SchedulePage(this)
+            Tab.FOLLOWING -> FollowingPage(this)
+            Tab.RULES -> RulesPage(this)
+            Tab.SYNC -> SyncPage(this)
         })
     }
 
