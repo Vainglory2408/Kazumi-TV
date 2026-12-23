@@ -21,6 +21,9 @@ fun clockText(ms: Long): String {
     return hours + String.format(Locale.US, "%02d:%02d", seconds / 60 % 60, seconds % 60)
 }
 
+private val playbackSpeeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
+private fun speedLabel(speed: Float) = speed.toString().removeSuffix(".0") + "×"
+
 private val mediaExtension = Regex("""(?i)\.(m3u8|mp4|mpd|m4v|mkv|webm|flv|mov)$""")
 private fun Uri.isMedia() = (scheme == "https" || scheme == "http") &&
     mediaExtension.containsMatchIn(path.orEmpty())
@@ -85,6 +88,8 @@ class Playback(tv: MainActivity, private val subject: Subject, private val rule:
     private val time = label("", 13, SOFT)
     private val info = label("", 17).apply { gravity = Gravity.CENTER }
     private val toggle = chip("暂停") { toggle() }
+    private var speed = prefs.getFloat("playback.speed", 1f).takeIf { it in playbackSpeeds } ?: 1f
+    private val speedButton = chip("倍速 ${speedLabel(speed)}") { chooseSpeed() }
     private val commentButton = chip("弹幕") { comments.options() }
     private val comments = Danmaku(this, subject, { player?.currentPosition ?: 0L }, { player?.isPlaying == true })
     private var player: ExoPlayer? = null
@@ -127,14 +132,14 @@ class Playback(tv: MainActivity, private val subject: Subject, private val rule:
                 val list = road ?: return@chip listUnavailable()
                 pick("选集", list.episodes.map { it.name }, index) { if (it != index) play(it) }
             },
-            commentButton, chip("收起") { hide() })
+            speedButton, commentButton, chip("收起") { hide() })
         buttons.forEachIndexed { i, button ->
             button.pad(4, 0)
             button.nextFocusLeftId = buttons.getOrNull(i-1)?.id ?: button.id
             button.nextFocusRightId = buttons.getOrNull(i+1)?.id ?: button.id
             button.nextFocusUpId = button.id
             button.nextFocusDownId = button.id
-            bar.put(button, 0, dp(39), 1f, if (i > 0) 6 else 0)
+            bar.put(button, 0, dp(39), if (button === speedButton) 1.3f else 1f, if (i > 0) 6 else 0)
         }
         controls.put(bar, MATCH, dp(46))
         view.addView(controls, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
@@ -185,12 +190,22 @@ class Playback(tv: MainActivity, private val subject: Subject, private val rule:
                 exo.setAudioAttributes(AudioAttributes.DEFAULT, true)
                 exo.setHandleAudioBecomingNoisy(true)
                 exo.setVideoSurfaceView(surface)
+                exo.setPlaybackSpeed(speed)
                 val start = resumeMs ?: library.position(subject.id, rule.name, category.src, roadIndex, index + 1)
                 exo.setMediaItem(MediaItem.fromUri(Uri.parse(stream.url)), start)
                 exo.playWhenReady = shouldPlay && tv.foreground
                 exo.prepare()
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { failure("无法解析视频，请重试或返回更换来源") }
+        }
+    }
+
+    private fun chooseSpeed() {
+        pick("播放倍速", playbackSpeeds.map(::speedLabel), playbackSpeeds.indexOf(speed)) { selected ->
+            speed = playbackSpeeds[selected]
+            player?.setPlaybackSpeed(speed)
+            speedButton.text = "倍速 ${speedLabel(speed)}"
+            prefs.edit().putFloat("playback.speed", speed).apply()
         }
     }
 
